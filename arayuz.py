@@ -15,14 +15,13 @@ from tkinter import messagebox
 
 ARKA = (11, 11, 18)
 
-# Durum -> (parilti rengi, 3 dalga rengi, cekirdek rengi)
 PALETLER = {
     "idle":      ((58, 45, 143),  [(91, 60, 196), (47, 125, 225), (155, 77, 202)],  (190, 180, 255)),
     "listening": ((14, 116, 144), [(6, 182, 212), (59, 130, 246), (34, 211, 238)],  (200, 250, 255)),
     "thinking":  ((161, 98, 7),   [(245, 158, 11), (239, 68, 68), (168, 85, 247)],  (255, 230, 190)),
     "speaking":  ((190, 24, 93),  [(236, 72, 153), (139, 92, 246), (59, 130, 246)], (255, 210, 240)),
 }
-PALETLER["taniyor"] = PALETLER["thinking"]  # sesi yaziya cevirirken
+PALETLER["taniyor"] = PALETLER["thinking"]
 
 ANAHTAR_SAYFASI = "https://aistudio.google.com/apikey"
 ANAHTAR_ADIMLARI = [
@@ -42,14 +41,11 @@ DURUM_YAZILARI = {
     "speaking": "Konuşuyor...",
 }
 
-
 def _hex(rgb):
     return "#%02x%02x%02x" % tuple(max(0, min(255, int(c))) for c in rgb)
 
-
 def _karistir(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-
 
 class Arayuz:
     def __init__(self, baslik="MARTIS"):
@@ -58,26 +54,24 @@ class Arayuz:
         self.kok.configure(bg=_hex(ARKA))
         self.kok.geometry("520x860")
         self.kok.minsize(420, 640)
-        self.kok.protocol("WM_DELETE_WINDOW", self._gizle)   # X: arka plana (baloncuga) gec
+        self.kok.protocol("WM_DELETE_WINDOW", self._gizle)
 
-        # Disaridan (asistan thread'inden) guncellenen durum
         self.durum_adi = "idle"
-        self.mikrofon_seviyesi = 0.0     # 0..1, Dinleyici yazar
-        self._zarf = None                # konusma ses zarfi
+        self.mikrofon_seviyesi = 0.0
+        self._zarf = None
         self._zarf_adim = 0.03
         self._zarf_bas = 0.0
-        self.tikla_dinle = False         # kureye tiklandi mi
+        self.tikla_dinle = False
         self.mikrofon_kapali = False
         self.uyandirma_acik = False
-        self.uyandirma_degisti = None    # asistan tarafindan atanir: fonk(acik: bool)
-        self.ayar_getir = None           # fonk() -> dict
-        self.ayarlar_kaydedildi = None   # fonk(dict)
+        self.uyandirma_degisti = None
+        self.ayar_getir = None
+        self.ayarlar_kaydedildi = None
         self._ayar_cerceve = None
         self.kapatildi = False
-        self._kuyruk = queue.Queue()     # arayuz guncellemeleri
-        self._yazili = queue.Queue()     # yazilan komutlar
+        self._kuyruk = queue.Queue()
+        self._yazili = queue.Queue()
 
-        # Animasyon durumu
         self._seviye = 0.0
         p = PALETLER["idle"]
         self._renk = [p[0], list(p[1]), p[2]]
@@ -91,7 +85,6 @@ class Arayuz:
         self.kok.after(30, self._kare)
         self.kok.after(50, self._kuyrugu_isle)
 
-    # ------------------------------------------------------------ kurulum
     def _arayuzu_kur(self):
         ust = tk.Frame(self.kok, bg=_hex(ARKA))
         ust.pack(fill="x", padx=18, pady=(14, 0))
@@ -164,7 +157,6 @@ class Arayuz:
             self.giris.configure(fg="#e6e6f0")
             self._ipucu = False
 
-    # ------------------------------------------------------------ olaylar
     def _gonder(self):
         if getattr(self, "_ipucu", False):
             return
@@ -201,7 +193,6 @@ class Arayuz:
         if self.durum_adi == "idle":
             self.durum_yazisi.configure(text=DURUM_YAZILARI["idle"])
 
-    # ------------------------------------------------------------ ayarlar paneli
     KISILIKLER = [
         ("😎 Kanka", "Benimle yakın bir arkadaş gibi, kanka gibi konuş. Samimi ve rahat ol, "
                     "'kanka', 'abi', 'eyvallah', 'hallederiz' gibi günlük ifadeler kullan. Resmi olma, "
@@ -307,12 +298,11 @@ class Arayuz:
             self._ayar_cerceve.destroy()
             self._ayar_cerceve = None
 
-    # ------------------------------------------------------------ kayan baloncuk
     def _baloncuk_kur(self):
         SEFFAF = "#010102"
         b = tk.Toplevel(self.kok)
-        b.overrideredirect(True)                 # cercevesiz
-        b.attributes("-topmost", True)           # her zaman tum pencerelerin ustunde
+        b.overrideredirect(True)
+        b.attributes("-topmost", True)
         b.configure(bg=SEFFAF)
         try:
             b.attributes("-transparentcolor", SEFFAF)
@@ -329,7 +319,6 @@ class Arayuz:
         ex, ey = self.kok.winfo_screenwidth(), self.kok.winfo_screenheight()
         b.geometry(f"+{ex - B - 28}+{ey - B - 90}")
 
-        # surukle / tikla / sag tik menusu
         self._surukle = None
         c.bind("<ButtonPress-1>", self._balon_bas)
         c.bind("<B1-Motion>", self._balon_tasi)
@@ -343,7 +332,6 @@ class Arayuz:
         menu.add_command(label="⏻  Martis'i kapat", command=self._kapat)
         c.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
 
-        # konusma balonu (son cevabi kisaca gosterir)
         self.tost = tk.Toplevel(self.kok)
         self.tost.overrideredirect(True)
         self.tost.attributes("-topmost", True)
@@ -384,7 +372,7 @@ class Arayuz:
     def _balon_birak(self, e):
         tasindi = self._surukle and self._surukle[4]
         self._surukle = None
-        if not tasindi:                       # tiklandi: pencereyi ac/kapat
+        if not tasindi:
             self._pencere_degistir()
 
     def _pencere_degistir(self):
@@ -421,7 +409,7 @@ class Arayuz:
         c, B = self.balon_tuval, self.BALON
         m = B / 2
         c.itemconfigure(self._balon_halka, outline=_hex(_karistir(ARKA, self._renk[1][0], 0.55 + 0.45 * self._seviye)))
-        secilen = noktalar[::2][:len(self._balon_noktalar)]  # yarisi yeterli
+        secilen = noktalar[::2][:len(self._balon_noktalar)]
         for oge, (_, dx, dy, boy, renk) in zip(self._balon_noktalar, secilen):
             x, y, r = m + dx * 0.24, m + dy * 0.24, max(1.1, boy * 0.42)
             c.coords(oge, x - r, y - r, x + r, y + r)
@@ -431,7 +419,6 @@ class Arayuz:
         self.kapatildi = True
         self.kok.destroy()
 
-    # ------------------------------------------------------------ thread-guvenli API
     def durum(self, ad: str):
         """'idle' | 'listening' | 'thinking' | 'speaking'"""
         self.durum_adi = ad
@@ -468,7 +455,6 @@ class Arayuz:
     def calistir(self):
         self.kok.mainloop()
 
-    # ------------------------------------------------------------ ic isler
     def _kuyrugu_isle(self):
         try:
             while True:
@@ -511,7 +497,6 @@ class Arayuz:
         s.configure(state="disabled")
         s.see("end")
 
-    # ------------------------------------------------------------ "dusunuyor" gostergesi
     def _dusunme_goster(self):
         if self._dusunuyor:
             return
@@ -548,7 +533,6 @@ class Arayuz:
         s.delete("dus_bas", "end-1c")
         s.configure(state="disabled")
 
-    # ------------------------------------------------------------ API anahtari kurulum ekrani
     def anahtar_iste(self, hata=None):
         """Asistan thread'inden cagrilir. Kullanici anahtari girene kadar bekler.
         Girilen anahtari, 'Simdilik gec' denirse None dondurur."""
@@ -624,7 +608,7 @@ class Arayuz:
             except tk.TclError:
                 pass
             return "break"
-        giris.bind("<Button-3>", yapistir)  # sag tikla yapistir
+        giris.bind("<Button-3>", yapistir)
 
         self._anahtar_hata = tk.Label(f, text=hata or "İpucu: kutuya sağ tıklarsan panodakini yapıştırır.",
                                       bg=A, fg="#f87171" if hata else "#6b6890",
@@ -664,13 +648,11 @@ class Arayuz:
             return 0.22 + 0.06 * math.sin(t * 4)
         return 0.06 + 0.04 * math.sin(t * 1.4) + min(0.3, self.mikrofon_seviyesi * 0.25)
 
-    # ------------------------------------------------------------ 3D cizim
     def _sahne_kur(self):
         """Ogeleri bir kez olusturur; her karede sadece konum/renk guncellenir (hizli)."""
         c = self.tuval
         self._parilti = [c.create_oval(0, 0, 0, 0, outline="", fill=_hex(ARKA)) for _ in range(10)]
         self._yaylar = [c.create_arc(0, 0, 0, 0, style="arc", width=2, state="hidden") for _ in range(3)]
-        # 3D trefoil dugum (torus knot p=2, q=3) uzerinde parcaciklar + egik bir yorunge halkasi
         self._dugum = []
         N = 240
         for i in range(N):
@@ -691,7 +673,7 @@ class Arayuz:
             self._sahne_kur()
         t = time.time() - self._t0
         hedef = self._hedef_seviye(t)
-        hiz = 0.45 if hedef > self._seviye else 0.15   # hizli yuksel, yavas son
+        hiz = 0.45 if hedef > self._seviye else 0.15
         self._seviye += (hedef - self._seviye) * hiz
         sev = self._seviye
         d = self.durum_adi
@@ -707,14 +689,12 @@ class Arayuz:
         g = c.winfo_width() or 440
         cx, cy = g / 2, 200
 
-        # yumusak arka parilti
         for i, oge in enumerate(self._parilti):
             r = 70 + (10 - i) * (11 + 9 * sev)
-            guc = ((i + 1) / 10) ** 3 * 0.16   # hafif sis, kure gibi gorunmesin
+            guc = ((i + 1) / 10) ** 3 * 0.16
             c.coords(oge, cx - r, cy - r, cx + r, cy + r)
             c.itemconfigure(oge, fill=_hex(_karistir(ARKA, self._renk[0], guc)))
 
-        # donus hizi duruma gore
         donus = {"thinking": 2.4, "taniyor": 1.6, "speaking": 0.9, "listening": 0.7}.get(d, 0.35)
         self._aci_y += 0.033 * donus
         self._aci_x = 0.55 + 0.25 * math.sin(t * 0.4)
@@ -725,18 +705,17 @@ class Arayuz:
         dalga = 0.06 + 0.45 * sev
         noktalar = []
         for (x, y, z, u, oran) in self._dugum + self._halka:
-            if oran >= 0:   # dugum: konusurken dalgalanir
+            if oran >= 0:
                 f = 1 + dalga * math.sin(6 * u - t * 7) * 0.5 + 0.12 * sev * math.sin(3 * u + t * 3)
                 x, y, z = x * f, y * f, z * f
-            else:           # halka: kendi etrafinda doner
+            else:
                 a = u + t * (0.6 + 1.5 * sev)
                 x, z = 3.9 * math.cos(a), 3.9 * math.sin(a)
-            # dondur (Y sonra X ekseni)
             x, z = x * cyy + z * sy, -x * sy + z * cyy
             y, z = y * cxx - z * sx, y * sx + z * cxx
             pers = 9 / (9 + z)
             px, py = cx + x * olcek * pers, cy + y * olcek * pers
-            derinlik = max(0.0, min(1.0, (z + 4) / 8))      # 0 yakin, 1 uzak
+            derinlik = max(0.0, min(1.0, (z + 4) / 8))
             if oran >= 0:
                 bolum = oran * 3
                 i0 = int(bolum) % 3
@@ -749,13 +728,12 @@ class Arayuz:
             renk = _karistir(ARKA, renk, 0.95 - 0.6 * derinlik)
             noktalar.append((z, px, py, boy, renk))
 
-        noktalar.sort(key=lambda n: -n[0])   # uzaktan yakina ciz
+        noktalar.sort(key=lambda n: -n[0])
         self._balon_ciz([(z, px - cx, py - cy, boy, renk) for z, px, py, boy, renk in noktalar])
         for oge, (_, px, py, boy, renk) in zip(self._parcaciklar, noktalar):
             c.coords(oge, px - boy, py - boy, px + boy, py + boy)
             c.itemconfigure(oge, fill=_hex(renk))
 
-        # dusunurken donen yaylar
         for j, oge in enumerate(self._yaylar):
             if d == "thinking":
                 r = 150 + j * 10

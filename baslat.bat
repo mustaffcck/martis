@@ -3,7 +3,6 @@ chcp 65001 >nul
 title MARTIS - Kurulum Kontrolu
 cd /d "%~dp0"
 
-REM --- Python bul ---
 set "PY="
 where py >nul 2>nul && set "PY=py -3"
 if not defined PY (
@@ -16,7 +15,6 @@ if not defined PY (
     exit /b 1
 )
 
-REM --- Ilk calistirmada sanal ortam ve paketler ---
 if not exist ".venv\Scripts\python.exe" (
     echo [*] Ilk kurulum yapiliyor, birkac dakika surebilir...
     %PY% -m venv .venv
@@ -26,7 +24,6 @@ if not exist ".venv\Scripts\python.exe" (
     if errorlevel 1 ( echo [HATA] Paketler yuklenemedi. & rmdir /s /q .venv & pause & exit /b 1 )
 )
 
-REM --- Her seyi kontrol et, API anahtarini gerekirse burada iste ---
 ".venv\Scripts\python.exe" kurulum.py
 if errorlevel 1 (
     echo.
@@ -35,7 +32,6 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM --- Basariliysa asistan penceresini ac (terminal kapanir) ---
 set "ASISTAN_KONTROL_EDILDI=1"
 start "" ".venv\Scripts\pythonw.exe" asistan.py
 exit /b 0

@@ -12,7 +12,7 @@ import importlib
 import subprocess
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-os.system("")  # Windows terminalinde renkleri ac
+os.system("")
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
@@ -23,7 +23,7 @@ sys.path.insert(0, KLASOR)
 Y, K, S, M, G, D = "\033[92m", "\033[91m", "\033[93m", "\033[95m", "\033[90m", "\033[0m"
 ANAHTAR_SAYFASI = "https://aistudio.google.com/apikey"
 
-PAKETLER = {  # import adi -> pip adi
+PAKETLER = {
     "google.genai": "google-genai", "speech_recognition": "SpeechRecognition", "pyaudio": "PyAudio",
     "edge_tts": "edge-tts", "pygame": "pygame", "pyttsx3": "pyttsx3", "PIL": "Pillow",
     "pyautogui": "pyautogui", "pyperclip": "pyperclip", "numpy": "numpy",
@@ -31,10 +31,8 @@ PAKETLER = {  # import adi -> pip adi
 
 sonuclar = []
 
-
 def baslik(metin):
     print(f"\n{M}{'━' * 58}\n  {metin}\n{'━' * 58}{D}")
-
 
 def adim(ad, fonk, kritik=False):
     print(f"  {G}…{D} {ad:<34}", end="", flush=True)
@@ -48,12 +46,9 @@ def adim(ad, fonk, kritik=False):
     sonuclar.append((ad, tamam, kritik))
     return tamam
 
-
-# ------------------------------------------------------------------ kontroller
 def k_python():
     v = sys.version_info
     return v >= (3, 9), f"Python {v.major}.{v.minor}.{v.micro}"
-
 
 def eksik_paketler():
     eksik = []
@@ -63,7 +58,6 @@ def eksik_paketler():
         except Exception:
             eksik.append(pip_adi)
     return eksik
-
 
 def k_paketler():
     eksik = eksik_paketler()
@@ -75,12 +69,10 @@ def k_paketler():
     eksik = eksik_paketler()
     return (not eksik), ("kuruldu" if not eksik else "kurulamadı: " + ", ".join(eksik))
 
-
 def k_internet():
     import urllib.request
     urllib.request.urlopen("https://www.google.com", timeout=6)
     return True, "bağlı"
-
 
 def k_mikrofon():
     import pyaudio
@@ -93,13 +85,11 @@ def k_mikrofon():
     finally:
         p.terminate()
 
-
 def k_hoparlor():
     import pygame
     pygame.mixer.init()
     pygame.mixer.quit()
     return True, "ses çıkışı hazır"
-
 
 def k_ses_servisi():
     import asyncio
@@ -111,14 +101,11 @@ def k_ses_servisi():
     os.remove(yol)
     return ok, "Türkçe ses (Emel) hazır"
 
-
 def k_ekran():
     from PIL import ImageGrab
     g = ImageGrab.grab(all_screens=True)
     return True, f"{g.size[0]}x{g.size[1]}"
 
-
-# ------------------------------------------------------------------ API anahtari
 def anahtar_talimati():
     print(f"""
   {S}Gemini API anahtarı gerekli (ücretsiz, kredi kartı gerekmez).{D}
@@ -133,7 +120,6 @@ def anahtar_talimati():
    {M}5{D}  "AIza..." ile başlayan anahtarın yanındaki kopyala simgesine bas.
    {M}6{D}  Buraya sağ tıklayarak (veya Ctrl+V) yapıştır ve Enter'a bas.
 """)
-
 
 def anahtar_iste():
     import asistan
@@ -175,12 +161,9 @@ def anahtar_iste():
         sonuclar.append(("API", True, False))
         return True
 
-
 def gizle(a):
     return a[:4] + "…" + a[-4:] if len(a) > 10 else "****"
 
-
-# ------------------------------------------------------------------ ana
 def main():
     baslik("MARTIS  •  Kurulum kontrolü")
     adim("Python", k_python, kritik=True)
@@ -209,7 +192,6 @@ def main():
         print(f"  {Y}✔ Her şey hazır! Asistan penceresi açılıyor...{D}")
     time.sleep(1.2)
     return 0
-
 
 if __name__ == "__main__":
     try:

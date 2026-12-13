@@ -29,27 +29,24 @@ import urllib.request
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
-for _akis in (sys.stdout, sys.stderr):  # Turkce karakter/emoji yazdirirken cokmesin
+for _akis in (sys.stdout, sys.stderr):
     try:
         _akis.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
 
-# ------------------------------------------------------------------ AYARLAR
-# Ayarlar ayarlar.json dosyasinda saklanir; asistan "ayar_degistir" araciyla kendisi de degistirebilir.
 AYAR_DOSYASI = os.path.join(KLASOR, "ayarlar.json")
 VARSAYILAN_AYARLAR = {
-    "model": "otomatik",                  # otomatik: hesabinda calisan en iyi modeli kendisi secer
-    "ses": "tr-TR-EmelNeural",            # erkek ses: tr-TR-AhmetNeural
-    "uyandirma_gerekli": False,           # False: acildigi andan itibaren her soyledigini dinler
+    "model": "otomatik",
+    "ses": "tr-TR-EmelNeural",
+    "uyandirma_gerekli": False,
     "uyandirma_kelimeleri": ["martis", "hey martis", "martıs", "martı", "asistan"],
-    "kisilik": "",                        # nasil konussun / davransin (serbest metin)
-    "hitap": "",                          # kullaniciya nasil seslensin
-    "soz_kesme": True,                    # konusurken araya girilince susup dinlesin
+    "kisilik": "",
+    "hitap": "",
+    "soz_kesme": True,
 }
 AYAR_DEGISKENLERI = {"model": "MODEL", "ses": "SES", "uyandirma_gerekli": "UYANDIRMA_GEREKLI",
                      "uyandirma_kelimeleri": "UYANDIRMA_KELIMELERI"}
-
 
 def ayarlari_yukle():
     ayar = dict(VARSAYILAN_AYARLAR)
@@ -60,24 +57,19 @@ def ayarlari_yukle():
         pass
     return ayar
 
-
 def ayarlari_kaydet():
-    # sadece varsayilandan farkli ayarlari yaz ki varsayilan guncellemeleri etkili olsun
     farkli = {k: v for k, v in AYAR.items() if VARSAYILAN_AYARLAR.get(k) != v}
     with open(AYAR_DOSYASI, "w", encoding="utf-8") as f:
         json.dump(farkli, f, ensure_ascii=False, indent=2)
 
-
 AYAR = ayarlari_yukle()
 MODEL = os.environ.get("GEMINI_MODEL") or AYAR["model"]
-AKTIF_MODEL = None if MODEL == "otomatik" else MODEL  # o an gercekten kullanilan model
+AKTIF_MODEL = None if MODEL == "otomatik" else MODEL
 
-# Otomatik secimde denenecek sira (hizli ve zeki olanlar once). Hesapta olmayanlar atlanir.
-# "lite" modeller 1-4 sn'de cevap veriyor; buyuk flash modeller yogunlukta 60 sn+ takilabiliyor.
 TERCIH_EDILEN_MODELLER = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.6-flash",
                           "gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.7-flash",
                           "gemini-2.5-flash-lite", "gemini-2.0-flash"]
-ISTEK_ZAMAN_ASIMI_MS = 20_000   # bir model bu sureden uzun takilirsa siradakine gecilir
+ISTEK_ZAMAN_ASIMI_MS = 20_000
 ISTENMEYEN_MODEL = ["image", "tts", "embedding", "audio", "live", "banana", "omni", "8b", "vision"]
 SES = AYAR["ses"]
 UYANDIRMA_GEREKLI = bool(AYAR["uyandirma_gerekli"])
@@ -86,18 +78,14 @@ CIKIS_KALIBI = re.compile(r"^(?:(?:martis|martı|asistan)['’]?\w*\s+)?(?:kendi
                           r"|kendini\s+kapa|programı\s+kapat|çıkış\s+yap|görüşürüz)\b"
                           r"|^(?:martis|martı|asistan)['’]?[iıyuü]*\s+kapat$")
 
-
-# ------------------------------------------------------------------ YARDIMCI
 def kucuk(metin: str) -> str:
     """Turkce dogru kucuk harf."""
     return metin.replace("I", "ı").replace("İ", "i").lower()
-
 
 def sade(metin: str) -> str:
     """Eslestirme icin Turkce karakterleri sadelestirir."""
     tablo = str.maketrans("ıiğüşöçâ", "iigusoca")
     return re.sub(r"[^a-z0-9 ]", "", kucuk(metin).translate(tablo)).strip()
-
 
 def api_anahtari():
     dosya = os.path.join(KLASOR, "gemini_key.txt")
@@ -109,18 +97,16 @@ def api_anahtari():
     anahtar = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     return anahtar.strip() if anahtar else None
 
-
 def anahtari_kaydet(anahtar: str):
     with open(os.path.join(KLASOR, "gemini_key.txt"), "w", encoding="utf-8") as f:
         f.write(anahtar.strip())
-
 
 def anahtari_dogrula(anahtar: str):
     """None = gecerli (veya internet yok, sonra denenir); metin = gecersiz anahtar hatasi."""
     try:
         from google import genai
-        istemci = genai.Client(api_key=anahtar)  # referansi tut, yoksa erken kapanir
-        next(iter(istemci.models.list()))  # anahtari dogrular (diger projedeki gibi)
+        istemci = genai.Client(api_key=anahtar)
+        next(iter(istemci.models.list()))
         return None
     except Exception as e:
         h = str(e)
@@ -129,20 +115,19 @@ def anahtari_dogrula(anahtar: str):
         print(f"[!] Anahtar kontrol edilemedi (internet?): {h}")
         return None
 
-
 def anahtar_hazirla():
     """Kayitli anahtari kontrol eder; yoksa/gecersizse kullanicidan ister."""
     anahtar = api_anahtari()
     hata = None
     if anahtar and os.environ.get("ASISTAN_KONTROL_EDILDI"):
-        return anahtar  # baslat.bat zaten terminalde dogruladi
+        return anahtar
     if anahtar:
         hata = anahtari_dogrula(anahtar)
         if not hata:
             return anahtar
         hata = "Kayıtlı API anahtarı artık çalışmıyor. Yeni bir anahtar gir."
 
-    if ui is None:  # konsol modu
+    if ui is None:
         print("\nGemini API anahtari gerekli (ucretsiz): https://aistudio.google.com/apikey")
         print(" 1) Linke git, Google hesabinla giris yap\n 2) 'Create API key' bas\n 3) Anahtari kopyala, buraya yapistir")
         while True:
@@ -168,14 +153,12 @@ def anahtar_hazirla():
             ui.mesaj("sistem", "API anahtarı kaydedildi ✓")
             return anahtar
 
-
-# ------------------------------------------------------------------ KONUSMA (TTS)
 class Konusmaci:
     def __init__(self):
         self.edge = None
         self.yedek = None
         try:
-            import edge_tts  # noqa
+            import edge_tts
             import pygame
             pygame.mixer.init()
             self.edge = True
@@ -201,7 +184,7 @@ class Konusmaci:
         kesilebilir: kullanici araya girerse susar ve soyledigini (metin olarak) dondurur."""
         if not metin:
             return None
-        metin = re.sub(r"[*#`_>|]", "", metin)  # markdown temizle
+        metin = re.sub(r"[*#`_>|]", "", metin)
         print(f"\n🤖 Asistan: {ekrana or metin}\n")
         with self._kilit:
             if ui:
@@ -231,7 +214,6 @@ class Konusmaci:
         asyncio.run(edge_tts.Communicate(metin, SES).save(yol))
         ses, zarf, adim = None, None, 0.03
         try:
-            # Sesi bellege al ve kurenin hareketi icin ses seviyesi zarfini cikar
             import numpy as np
             ses = pygame.mixer.Sound(yol)
             dizi = pygame.sndarray.array(ses).astype(np.float32)
@@ -277,7 +259,6 @@ class Konusmaci:
             pass
         return izleyici.bitir() if izleyici else None
 
-
 class SozKesmeIzleyici(threading.Thread):
     """Asistan konusurken mikrofonu dinler; kullanici konusmaya baslarsa asistani susturur
     ve kullanicinin cumlesini (basi kesilmeden) kaydedip yaziya cevirir."""
@@ -302,12 +283,12 @@ class SozKesmeIzleyici(threading.Thread):
             esik_temel = max(300.0, d.tanima.energy_threshold)
             onceki = collections.deque(maxlen=max(1, int(0.6 / sn)))
             yanki, yuksek, bas = [], 0, time.time()
-            gerekli = max(2, int(0.32 / sn))   # ~0.3 sn surekli ses = gercek konusma
+            gerekli = max(2, int(0.32 / sn))
             while not self.dur.is_set():
                 v = k.stream.read(parca)
                 seviye = rms(v)
                 onceki.append(v)
-                if time.time() - bas < 0.4:     # hoparlorden mikrofona gelen yankiyi olc
+                if time.time() - bas < 0.4:
                     yanki.append(seviye)
                     continue
                 esik = max(esik_temel * 2.5, (sum(yanki) / len(yanki)) * 2.2 if yanki else 0)
@@ -316,7 +297,6 @@ class SozKesmeIzleyici(threading.Thread):
                     break
             else:
                 return
-            # --- kullanici araya girdi: asistan sussun, cumlenin tamamini kaydet
             self.kesildi.set()
             if ui:
                 ui.durum("listening")
@@ -349,13 +329,11 @@ class SozKesmeIzleyici(threading.Thread):
         self.join(timeout=20)
         return self.metin
 
-
-# ------------------------------------------------------------------ DINLEME (STT)
 class Dinleyici:
     def __init__(self):
         self.sr = None
         self.mikrofon = None
-        self.mesgul = False      # mikrofon akisi su an okunuyor mu
+        self.mesgul = False
         try:
             import speech_recognition as sr
             self.sr = sr
@@ -363,7 +341,7 @@ class Dinleyici:
             self.tanima.dynamic_energy_threshold = True
             self.tanima.pause_threshold = 0.8
             self.mikrofon = sr.Microphone()
-            self.kaynak = self.mikrofon.__enter__()   # akisi acik tut
+            self.kaynak = self.mikrofon.__enter__()
             self._seviye_olcer_tak()
             print("🎙  Ortam gurultusu olculuyor, sessiz ol...")
             self.tanima.adjust_for_ambient_noise(self.kaynak, duration=1.5)
@@ -423,15 +401,9 @@ class Dinleyici:
             if gorunur and ui:
                 ui.durum("idle")
 
-
 konusmaci: Konusmaci = None
 dinleyici: Dinleyici = None
-ui = None  # gorsel arayuz (arayuz.Arayuz)
-
-
-# ================================================================== ARACLAR
-# Asagidaki fonksiyonlar Gemini'ye "arac" olarak verilir; Gemini gerektiginde
-# kendisi cagirir. Docstring'ler Gemini'nin ne zaman kullanacagini anlamasi icin.
+ui = None
 
 UYGULAMALAR = {
     "chrome": "chrome", "google chrome": "chrome", "tarayıcı": "chrome",
@@ -460,7 +432,6 @@ ISLEM_ADLARI = {
 
 _kisayol_onbellek = None
 
-
 def _kisayollar():
     global _kisayol_onbellek
     if _kisayol_onbellek is not None:
@@ -480,7 +451,6 @@ def _kisayollar():
     _kisayol_onbellek = sonuc
     return sonuc
 
-
 def uygulama_ac(uygulama_adi: str) -> str:
     """Bilgisayarda bir uygulamayi/programi/oyunu acar. Ornek: chrome, spotify, not defteri, discord, valorant.
 
@@ -489,7 +459,6 @@ def uygulama_ac(uygulama_adi: str) -> str:
     """
     ad = kucuk(uygulama_adi).strip(" .'\"")
     if ad not in UYGULAMALAR:
-        # "chrome'u", "spotify'ı" gibi ekleri at
         ad = re.sub(r"['’](yı|yi|yu|yü|ı|i|u|ü|nı|ni|nu|nü)$", "", ad)
     komut = UYGULAMALAR.get(ad)
     if komut:
@@ -501,7 +470,6 @@ def uygulama_ac(uygulama_adi: str) -> str:
             return f"{uygulama_adi} açıldı."
         except Exception:
             pass
-    # Baslat menusu ve masaustu kisayollarinda ara
     kisayollar = _kisayollar()
     hedef = sade(ad)
     adaylar = [k for k in kisayollar if hedef and (hedef in k or k in hedef)]
@@ -517,9 +485,7 @@ def uygulama_ac(uygulama_adi: str) -> str:
     except Exception:
         return f"{uygulama_adi} bulunamadı."
 
-
 TARAYICILAR = {"chrome.exe", "msedge.exe", "brave.exe", "firefox.exe", "opera.exe", "vivaldi.exe"}
-
 
 def _pencereler():
     """Gorunur ust pencereler: [(hwnd, baslik, exe)]"""
@@ -527,7 +493,7 @@ def _pencereler():
     sonuc = []
 
     def geri(hwnd, _):
-        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):   # 4 = GW_OWNER
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):
             return True
         uzunluk = user32.GetWindowTextLengthW(hwnd)
         if uzunluk == 0:
@@ -552,24 +518,21 @@ def _pencereler():
     user32.EnumWindows(PROTO(geri), 0)
     return sonuc
 
-
 def acik_pencereler() -> str:
     """Bilgisayarda su an acik olan pencereleri (baslik ve program) listeler.
     Bir seyi kapatmadan veya bir pencereye gecmeden ONCE mutlaka bununla kontrol et."""
     satirlar = [f"- [{exe}] {baslik}" for _, baslik, exe in _pencereler()]
     return "Açık pencereler:\n" + "\n".join(satirlar) if satirlar else "Açık pencere yok."
 
-
 def _one_getir(hwnd):
     user32 = ctypes.windll.user32
     if user32.IsIconic(hwnd):
-        user32.ShowWindow(hwnd, 9)                      # SW_RESTORE
-    user32.keybd_event(0x12, 0, 0, 0)                   # Alt: odak kisitini asmak icin
+        user32.ShowWindow(hwnd, 9)
+    user32.keybd_event(0x12, 0, 0, 0)
     user32.SetForegroundWindow(hwnd)
     user32.keybd_event(0x12, 0, 2, 0)
     time.sleep(0.25)
     return user32.GetForegroundWindow() == hwnd
-
 
 def pencere_kapat(baslik_parcasi: str) -> str:
     """Basliginda verilen yazi gecen pencereyi/sekmeyi kapatir. Bir site acik sekmede ise
@@ -589,14 +552,13 @@ def pencere_kapat(baslik_parcasi: str) -> str:
         if exe in TARAYICILAR:
             if _one_getir(hwnd):
                 user32 = ctypes.windll.user32
-                user32.keybd_event(0x11, 0, 0, 0); user32.keybd_event(0x57, 0, 0, 0)   # Ctrl+W
+                user32.keybd_event(0x11, 0, 0, 0); user32.keybd_event(0x57, 0, 0, 0)
                 user32.keybd_event(0x57, 0, 2, 0); user32.keybd_event(0x11, 0, 2, 0)
                 kapatilan.append(f"{exe.replace('.exe', '')} içindeki '{baslik}' sekmesi")
         else:
-            ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)                     # WM_CLOSE
+            ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)
             kapatilan.append(f"'{baslik}' penceresi")
     return ("Kapatıldı: " + ", ".join(kapatilan)) if kapatilan else "Pencereyi öne getiremediğim için kapatamadım."
-
 
 def uygulama_kapat(uygulama_adi: str) -> str:
     """Bir PROGRAMIN TAMAMINI kapatir (or. spotify, discord, not defteri, tum chrome).
@@ -610,10 +572,8 @@ def uygulama_kapat(uygulama_adi: str) -> str:
     r = subprocess.run(["taskkill", "/IM", exe, "/F"], capture_output=True, text=True)
     if r.returncode == 0:
         return f"{uygulama_adi} kapatıldı."
-    # program adi degil de pencere basligi olabilir (or. bir klasor ya da site)
     sonuc = pencere_kapat(uygulama_adi)
     return sonuc if sonuc.startswith("Kapatıldı") else f"{uygulama_adi} adında çalışan bir program ya da pencere bulamadım."
-
 
 def kendimi_kapat() -> str:
     """Martis'i (bu asistani) tamamen kapatir. Kullanici 'kendini kapat', 'kapan' derse kullan."""
@@ -623,7 +583,6 @@ def kendimi_kapat() -> str:
     threading.Thread(target=yap, daemon=True).start()
     return "Kapanıyorum."
 
-
 def web_ara(sorgu: str) -> str:
     """Google'da arama yapar ve sonuclari tarayicida acar.
 
@@ -632,7 +591,6 @@ def web_ara(sorgu: str) -> str:
     """
     webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(sorgu))
     return f"Google'da '{sorgu}' arandı."
-
 
 def youtube_oynat(sorgu: str) -> str:
     """YouTube'da bir video/sarki arar ve ilk sonucu oynatir.
@@ -653,7 +611,6 @@ def youtube_oynat(sorgu: str) -> str:
     webbrowser.open(arama)
     return f"YouTube'da '{sorgu}' arandı."
 
-
 def site_ac(adres: str) -> str:
     """Bir web sitesini tarayicida acar. Ornek: instagram.com, twitter, netflix.
 
@@ -667,7 +624,6 @@ def site_ac(adres: str) -> str:
         adres = "https://" + adres
     webbrowser.open(adres)
     return f"{adres} açıldı."
-
 
 def klasor_ac(klasor: str) -> str:
     """Bir klasoru acar: indirilenler, belgeler, masaustu, resimler, muzik, videolar.
@@ -687,13 +643,11 @@ def klasor_ac(klasor: str) -> str:
         return "Klasör açıldı."
     return "Klasör bulunamadı."
 
-
 def _tus(vk: int, kez: int = 1):
     for _ in range(kez):
         ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
         ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
         time.sleep(0.01)
-
 
 def ses_kontrol(islem: str, miktar: int = 10) -> str:
     """Bilgisayarin sesini ayarlar.
@@ -714,7 +668,6 @@ def ses_kontrol(islem: str, miktar: int = 10) -> str:
         return f"Ses yüzde {miktar} yapıldı."
     return "Ses işlemi anlaşılamadı."
 
-
 def medya_kontrol(islem: str) -> str:
     """Calan muzik/videoyu kontrol eder.
 
@@ -728,7 +681,6 @@ def medya_kontrol(islem: str) -> str:
         _tus(0xB1); return "Önceki parçaya dönüldü."
     _tus(0xB3); return "Oynat/duraklat yapıldı."
 
-
 def saat_tarih() -> str:
     """Su anki saati, tarihi ve gunu verir."""
     gunler = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
@@ -736,7 +688,6 @@ def saat_tarih() -> str:
              "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
     s = datetime.datetime.now()
     return f"Saat {s:%H:%M}, {s.day} {aylar[s.month-1]} {s.year}, {gunler[s.weekday()]}."
-
 
 def hava_durumu(sehir: str) -> str:
     """Bir sehrin anlik hava durumunu verir.
@@ -753,7 +704,6 @@ def hava_durumu(sehir: str) -> str:
     except Exception:
         return "Hava durumu bilgisine ulaşılamadı."
 
-
 def ekran_goruntusu() -> str:
     """Ekranin goruntusunu alir ve Resimler klasorune kaydeder."""
     try:
@@ -766,14 +716,12 @@ def ekran_goruntusu() -> str:
     except Exception as e:
         return f"Ekran görüntüsü alınamadı: {e}"
 
-
-gemini_client = None  # Beyin baslayinca doldurulur
-
+gemini_client = None
 
 def _ekrani_yakala(sadece_aktif_pencere: bool = False):
     from PIL import ImageGrab
     try:
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)  # yuksek DPI ekranlarda dogru koordinat
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except Exception:
         pass
     if sadece_aktif_pencere:
@@ -783,7 +731,6 @@ def _ekrani_yakala(sadece_aktif_pencere: bool = False):
         if r.right - r.left > 50 and r.bottom - r.top > 50:
             return ImageGrab.grab(bbox=(r.left, r.top, r.right, r.bottom), all_screens=True)
     return ImageGrab.grab(all_screens=True)
-
 
 def ekrana_bak(soru: str, sadece_aktif_pencere: bool = False) -> str:
     """Bilgisayarin ekranini gorur. Kullanici ekranda ne oldugunu sorarsa, ekrandaki yaziyi
@@ -798,7 +745,7 @@ def ekrana_bak(soru: str, sadece_aktif_pencere: bool = False) -> str:
         return "Ekranı görmek için Gemini bağlantısı gerekli."
     try:
         resim = _ekrani_yakala(sadece_aktif_pencere)
-        resim.thumbnail((2000, 2000))  # token tasarrufu, yazilar yine okunur
+        resim.thumbnail((2000, 2000))
         yanit = gemini_client.models.generate_content(
             model=AKTIF_MODEL or TERCIH_EDILEN_MODELLER[0],
             contents=[
@@ -813,7 +760,6 @@ def ekrana_bak(soru: str, sadece_aktif_pencere: bool = False) -> str:
     except Exception as e:
         return f"Ekran incelenemedi: {e}"
 
-
 def not_al(metin: str) -> str:
     """Kullanicinin soyledigi notu notlar dosyasina kaydeder.
 
@@ -824,7 +770,6 @@ def not_al(metin: str) -> str:
         f.write(f"[{datetime.datetime.now():%d.%m.%Y %H:%M}] {metin}\n")
     return "Not kaydedildi."
 
-
 def notlari_oku() -> str:
     """Daha once alinan notlari okur."""
     yol = os.path.join(KLASOR, "notlar.txt")
@@ -833,7 +778,6 @@ def notlari_oku() -> str:
     with open(yol, encoding="utf-8") as f:
         satirlar = f.read().strip().splitlines()
     return "\n".join(satirlar[-10:]) or "Hiç not yok."
-
 
 def hatirlatici_kur(dakika: int, mesaj: str) -> str:
     """Belirtilen dakika sonra sesli hatirlatma yapar (zamanlayici / alarm).
@@ -846,7 +790,6 @@ def hatirlatici_kur(dakika: int, mesaj: str) -> str:
         konusmaci.soyle(f"Hatırlatma: {mesaj}")
     threading.Timer(max(0, dakika) * 60, calis).start()
     return f"{dakika} dakika sonra hatırlatacağım."
-
 
 def yaziya_dok(metin: str) -> str:
     """Verilen metni aktif pencereye (or. Word, not defteri, sohbet kutusu) klavyeden yazar.
@@ -863,7 +806,6 @@ def yaziya_dok(metin: str) -> str:
         return "Yazıldı."
     except Exception as e:
         return f"Yazılamadı: {e}"
-
 
 def bilgisayar_guc(islem: str) -> str:
     """Bilgisayari kapatir, yeniden baslatir, uyutur veya kilitler. Kullaniciya once sesli onay sorulur.
@@ -887,7 +829,6 @@ def bilgisayar_guc(islem: str) -> str:
         os.system("shutdown /s /t 5")
     return "İşlem başlatıldı."
 
-
 def internette_ara(soru: str) -> str:
     """Guncel bilgi gerektiren sorular icin Google'da arastirip ozet cevap getirir:
     haberler, mac skorlari, doviz/altin, fiyatlar, son olaylar, bilmedigin guncel her sey.
@@ -910,7 +851,6 @@ def internette_ara(soru: str) -> str:
     except Exception as e:
         print(f"[i] Google arama araci kullanilamadi, yedek aramaya geciliyor: {str(e)[:120]}")
     return _yedek_web_arama(soru)
-
 
 def _yedek_web_arama(soru: str) -> str:
     """Gemini'nin arama araci kotasizsa DuckDuckGo / Bing sonuc ozetlerini getirir."""
@@ -940,10 +880,7 @@ def _yedek_web_arama(soru: str) -> str:
             print(f"[i] Yedek arama hatasi: {e}")
     return "İnternette sonuç bulunamadı."
 
-
-# ------------------------------------------------------------------ HAFIZA
 HAFIZA_DOSYASI = os.path.join(KLASOR, "hafiza.json")
-
 
 def _hafiza():
     try:
@@ -951,7 +888,6 @@ def _hafiza():
             return json.load(f)
     except Exception:
         return []
-
 
 def hafizaya_kaydet(bilgi: str) -> str:
     """Kullanici hakkinda kalici olarak hatirlanmasi gereken bir bilgiyi kaydeder
@@ -968,7 +904,6 @@ def hafizaya_kaydet(bilgi: str) -> str:
             json.dump(h, f, ensure_ascii=False, indent=2)
     return "Hafızaya kaydedildi."
 
-
 def hafizadan_sil(bilgi: str) -> str:
     """Hafizadaki bir bilgiyi siler. 'Hepsini' denirse tum hafizayi temizler.
 
@@ -981,13 +916,10 @@ def hafizadan_sil(bilgi: str) -> str:
         json.dump(yeni, f, ensure_ascii=False, indent=2)
     return f"{len(h) - len(yeni)} bilgi silindi."
 
-
-# ------------------------------------------------------------------ KENDINI YONETME
 YEDEK_KLASORU = os.path.join(KLASOR, "yedekler")
 DUZENLENEBILIR = (".py", ".bat", ".txt", ".json", ".md")
 GIZLI_DOSYALAR = {"gemini_key.txt"}
-beyin = None  # Beyin nesnesi (asagida olusturulur)
-
+beyin = None
 
 def _onay(baslik: str, metin: str) -> bool:
     if ui:
@@ -996,7 +928,6 @@ def _onay(baslik: str, metin: str) -> bool:
         return input(f"{baslik}\n{metin}\nOnaylıyor musun? (e/h): ").strip().lower().startswith("e")
     except EOFError:
         return False
-
 
 def _guvenli_yol(dosya: str):
     yol = os.path.abspath(os.path.join(KLASOR, dosya))
@@ -1008,7 +939,6 @@ def _guvenli_yol(dosya: str):
         raise ValueError("Bu dosya türü düzenlenemez.")
     return yol
 
-
 def kendi_dosyalarimi_listele() -> str:
     """Asistanin kendi kod ve ayar dosyalarini listeler (kendini duzenlemeden once bakmak icin)."""
     satirlar = []
@@ -1018,7 +948,6 @@ def kendi_dosyalarimi_listele() -> str:
             with open(yol, encoding="utf-8", errors="ignore") as f:
                 satirlar.append(f"{ad} ({sum(1 for _ in f)} satır)")
     return "\n".join(satirlar)
-
 
 def kendi_kodumu_oku(dosya: str, baslangic_satiri: int = 1, satir_sayisi: int = 400) -> str:
     """Asistanin kendi kaynak kodunu (asistan.py, arayuz.py, kurulum.py, baslat.bat...) satir numaralariyla okur.
@@ -1039,7 +968,6 @@ def kendi_kodumu_oku(dosya: str, baslangic_satiri: int = 1, satir_sayisi: int = 
         return f"{dosya} ({len(satirlar)} satır, {bas}-{son} gösteriliyor)\n{govde}"
     except Exception as e:
         return f"Okunamadı: {e}"
-
 
 def kendi_kodumu_duzenle(dosya: str, eski_metin: str, yeni_metin: str, aciklama: str) -> str:
     """Asistanin kendi kodunu degistirir (yeni ozellik ekleme, hata duzeltme, davranis degistirme).
@@ -1102,7 +1030,6 @@ def kendi_kodumu_duzenle(dosya: str, eski_metin: str, yeni_metin: str, aciklama:
         ui.mesaj("sistem", f"✎ {dosya} güncellendi (yedek: yedekler klasörü)")
     return "Değişiklik uygulandı ve yedeklendi. Etkin olması için kendimi_yeniden_baslat aracını çağır."
 
-
 def son_degisikligi_geri_al() -> str:
     """Asistanin kendi kodunda yaptigi son degisikligi yedekten geri alir."""
     if not os.path.isdir(YEDEK_KLASORU) or not os.listdir(YEDEK_KLASORU):
@@ -1116,21 +1043,19 @@ def son_degisikligi_geri_al() -> str:
         with open(hedef, "w", encoding="utf-8", newline="") as f:
             f.write(icerik)
     elif os.path.exists(hedef):
-        os.remove(hedef)  # yedek bossa dosya yeni olusturulmustu
+        os.remove(hedef)
     os.remove(kaynak)
     return f"{os.path.basename(hedef)} eski haline döndürüldü. Etkin olması için yeniden başlat."
-
 
 def kendimi_yeniden_baslat() -> str:
     """Asistani kapatip yeniden acar (kod degisikliklerinin etkin olmasi icin)."""
     def yap():
-        time.sleep(4)  # once cevabini soylesin
+        time.sleep(4)
         ortam = dict(os.environ, ASISTAN_KONTROL_EDILDI="1")
         subprocess.Popen([sys.executable, os.path.abspath(__file__)], cwd=KLASOR, env=ortam)
         os._exit(0)
     threading.Thread(target=yap, daemon=True).start()
     return "Birkaç saniye içinde yeniden başlıyorum."
-
 
 def api_anahtarini_degistir(yeni_anahtar: str) -> str:
     """Asistanin kullandigi Gemini API anahtarini degistirir. Kullanici yeni bir API anahtari verirse kullan.
@@ -1146,7 +1071,6 @@ def api_anahtarini_degistir(yeni_anahtar: str) -> str:
     if beyin is not None:
         beyin.bekleyen_anahtar = yeni_anahtar
     return "Yeni API anahtarı doğrulandı, kaydedildi ve şimdi kullanılmaya başlanacak."
-
 
 def ayar_degistir(ayar: str, deger: str) -> str:
     """Asistanin ayarlarini degistirir ve kalici kaydeder.
@@ -1191,7 +1115,6 @@ def ayar_degistir(ayar: str, deger: str) -> str:
         ui.uyandirma_goster(yeni)
     return f"{ayar} = {yeni} olarak kaydedildi."
 
-
 def ayarlari_paneldan_kaydet(yeni: dict):
     """Penceredeki Ayarlar panelinden gelen degerleri uygular."""
     for ad in ("kisilik", "hitap", "ses"):
@@ -1201,11 +1124,9 @@ def ayarlari_paneldan_kaydet(yeni: dict):
         ayar_degistir("soz_kesme", "evet" if yeni["soz_kesme"] else "hayır")
     print(f"[ayarlar] kaydedildi: {yeni}")
 
-
 def ayarlari_goster() -> str:
     """Asistanin mevcut ayarlarini ve hafizasini gosterir."""
     return json.dumps({"ayarlar": AYAR, "hafiza": _hafiza()}, ensure_ascii=False, indent=1)
-
 
 ARACLAR = [uygulama_ac, uygulama_kapat, web_ara, youtube_oynat, site_ac, klasor_ac,
            ses_kontrol, medya_kontrol, saat_tarih, hava_durumu, ekran_goruntusu, ekrana_bak,
@@ -1215,8 +1136,6 @@ ARACLAR = [uygulama_ac, uygulama_kapat, web_ara, youtube_oynat, site_ac, klasor_
            kendimi_yeniden_baslat, api_anahtarini_degistir, ayar_degistir, ayarlari_goster,
            acik_pencereler, pencere_kapat, kendimi_kapat]
 
-
-# ================================================================== GEMINI BEYNI
 SISTEM_TALIMATI = """Sen Windows bilgisayarda çalışan, ChatGPT kadar zeki ve Siri kadar pratik,
 Türkçe konuşan kişisel bir yapay zekâ asistanısın. Adın "Martis".
 
@@ -1246,7 +1165,6 @@ KONUŞMA TARZI
 - Markdown başlık/kalın yazı kullanma; liste gerekiyorsa satır başına "- " koy. Kod yazarken düz metin olarak yaz.
 - Samimi, doğal ve yardımsever ol. Bir işlem yaptıysan kısaca ne yaptığını söyle."""
 
-
 def sistem_talimati():
     hafiza = _hafiza()
     ek = ("\n\nKULLANICI HAKKINDA HAFIZAN:\n" + "\n".join(f"- {h}" for h in hafiza)) if hafiza else ""
@@ -1256,7 +1174,6 @@ def sistem_talimati():
     if AYAR.get("hitap"):
         ek += f"\n\nKullanıcıya şöyle hitap et: {AYAR['hitap']}"
     return SISTEM_TALIMATI + ek + f"\n\nŞu an: {saat_tarih()}"
-
 
 def sesli_kisalt(metin: str) -> str:
     """Uzun cevaplarin sadece basini sesli okur."""
@@ -1271,7 +1188,6 @@ def sesli_kisalt(metin: str) -> str:
             break
         kisa += c + " "
     return kisa.strip() + " Detayları ekrana yazdım."
-
 
 class Beyin:
     def __init__(self, anahtar=None):
@@ -1329,7 +1245,6 @@ class Beyin:
 
     def _ayar(self, model=""):
         from google.genai import types
-        # Az dusunsun ki hizli cevap versin (Gemini 3: seviye, Gemini 2: butce)
         if model.startswith("gemini-2"):
             dusunme = types.ThinkingConfig(thinking_budget=0)
         else:
@@ -1360,13 +1275,12 @@ class Beyin:
 
     def cevapla(self, metin: str) -> str:
         if self.sohbet is not None:
-            self._bekleyenleri_uygula()   # ayarlardan gelen kisilik/model degisikligi
+            self._bekleyenleri_uygula()
         hizli = hizli_komut(metin)
         if hizli:
             print(f"[hizli komut] {metin} -> {hizli}")
             return hizli
         if self.sohbet is None:
-            # anahtarsiz modda da anahtar verilebilsin
             m = re.search(r"AIza[\w-]{20,}", metin)
             if m:
                 sonuc = api_anahtarini_degistir(m.group(0))
@@ -1377,7 +1291,6 @@ class Beyin:
             return yerel_komut(metin)
         cevap, son_hata = None, ""
         denenen = 0
-        # Calisan model hata verirse siradaki modele gecip ayni mesaji tekrar dener
         while cevap is None and denenen < 4:
             denenen += 1
             try:
@@ -1396,7 +1309,7 @@ class Beyin:
                 sonraki = [m for m in self.aday_modeller if m != AKTIF_MODEL]
                 if not sonraki:
                     break
-                self.aday_modeller = sonraki + [AKTIF_MODEL]   # bozuk modeli sona at
+                self.aday_modeller = sonraki + [AKTIF_MODEL]
                 print(f"[i] Model degistiriliyor: {AKTIF_MODEL} -> {sonraki[0]}")
                 self._modele_gec(sonraki[0], self._gecmis())
         if cevap is None:
@@ -1410,7 +1323,6 @@ class Beyin:
         self._bekleyenleri_uygula()
         return cevap
 
-
 BILINEN_SITELER = {"youtube": "youtube.com", "google": "google.com", "instagram": "instagram.com",
                    "twitter": "x.com", "x": "x.com", "facebook": "facebook.com", "netflix": "netflix.com",
                    "gmail": "mail.google.com", "chatgpt": "chatgpt.com", "github": "github.com",
@@ -1419,8 +1331,7 @@ BILINEN_SITELER = {"youtube": "youtube.com", "google": "google.com", "instagram"
                    "çeviri": "translate.google.com", "google çeviri": "translate.google.com",
                    "tiktok": "tiktok.com", "amazon": "amazon.com.tr", "trendyol": "trendyol.com",
                    "hepsiburada": "hepsiburada.com", "sahibinden": "sahibinden.com", "eksi sözlük": "eksisozluk.com"}
-EK = r"(?:['’]?(?:y?[ıiuü]|n[ıiuü]|y?[ae]|d[ae]|t[ae]))?"   # 'u, 'yı, 'ni, 'da ...
-
+EK = r"(?:['’]?(?:y?[ıiuü]|n[ıiuü]|y?[ae]|d[ae]|t[ae]))?"
 
 def hizli_komut(metin: str):
     """Siri gibi aninda yapilabilecek net komutlar. Emin degilse None (Gemini'ye gider)."""
@@ -1447,7 +1358,7 @@ def hizli_komut(metin: str):
         ad = m.group(1).strip()
         if ad in ISLEM_ADLARI:
             return uygulama_kapat(ad)
-        if ad in BILINEN_SITELER:          # site -> sadece o sekme
+        if ad in BILINEN_SITELER:
             return pencere_kapat(ad)
     if re.fullmatch(r"saat\s*kaç|saat\s*ne|şu\s*an\s*saat\s*kaç|bugün\s*günlerden\s*ne|bugün\s*ayın\s*kaçı|tarih\s*ne", t):
         return saat_tarih()
@@ -1466,7 +1377,6 @@ def hizli_komut(metin: str):
     if re.fullmatch(r"ekran\s*görüntüsü\s*al", t):
         return ekran_goruntusu()
     return None
-
 
 def yerel_komut(metin: str) -> str:
     """Gemini yoksa basit anahtar kelime ile komut calistirir."""
@@ -1488,8 +1398,6 @@ def yerel_komut(metin: str) -> str:
         return uygulama_ac(re.sub(r"\s*aç$", "", t).strip())
     return "Gemini bağlantısı olmadığı için bunu yapamıyorum. Uygulama açma, arama veya saat gibi komutlar verebilirsin."
 
-
-# ================================================================== ANA DONGU
 def uyandirma_ayikla(metin: str):
     """Uyandirma kelimesi varsa (True, kalan_komut) dondurur."""
     t = kucuk(metin).strip()
@@ -1498,7 +1406,6 @@ def uyandirma_ayikla(metin: str):
         if i != -1:
             return True, metin[i + len(k):].strip(" ,.!?")
     return False, metin
-
 
 def komut_bekle():
     """Bir sonraki komutu bekler: yazili giris, kureye tiklama veya sesli 'asistan ...'."""
@@ -1519,12 +1426,11 @@ def komut_bekle():
             if not dinleyici.sesli or ui.mikrofon_kapali:
                 time.sleep(0.1)
                 continue
-        # arka planda surekli dinle (kisa zaman asimi ile ki yazili giris de kontrol edilsin)
         metin = dinleyici.dinle(zaman_asimi=1)
         if not metin:
             continue
         if not dinleyici.sesli or not UYANDIRMA_GEREKLI:
-            uyandi, komut = uyandirma_ayikla(metin)  # "asistan ..." denirse kelimeyi at
+            uyandi, komut = uyandirma_ayikla(metin)
             if uyandi and not komut:
                 konusmaci.soyle("Efendim?")
                 komut = dinleyici.dinle(zaman_asimi=6, gorunur=True)
@@ -1541,7 +1447,6 @@ def komut_bekle():
         komut = dinleyici.dinle(zaman_asimi=6, gorunur=True)
         if komut:
             return komut
-
 
 def asistan_dongusu():
     global konusmaci, dinleyici
@@ -1593,13 +1498,11 @@ def asistan_dongusu():
             ui.durum("idle")
         sonraki = konusmaci.soyle(sesli_kisalt(cevap), ekrana=cevap, kesilebilir=True)
 
-    os._exit(0)  # pencereyi ve bekleyen hatirlatici thread'lerini de kapat
-
+    os._exit(0)
 
 def main():
     global ui
     if sys.stdout is None or os.path.basename(sys.executable).lower() == "pythonw.exe":
-        # pencereli modda (pythonw) cikti log dosyasina gider
         log = open(os.path.join(KLASOR, "asistan.log"), "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = log
     print("=" * 60)
@@ -1617,7 +1520,6 @@ def main():
     threading.Thread(target=asistan_dongusu, daemon=True).start()
     ui.calistir()
     os._exit(0)
-
 
 if __name__ == "__main__":
     try:
