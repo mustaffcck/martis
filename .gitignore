@@ -1,0 +1,19 @@
+# Gizli bilgiler - ASLA yuklenmez
+gemini_key.txt
+.env
+
+# Kisisel veriler (her kullanicinin kendi bilgisayarinda olusur)
+ayarlar.json
+hafiza.json
+notlar.txt
+asistan.log
+yedekler/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Sistem
+Thumbs.db
+desktop.ini

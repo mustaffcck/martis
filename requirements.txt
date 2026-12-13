@@ -1,0 +1,10 @@
+google-genai
+SpeechRecognition
+PyAudio
+edge-tts
+pygame
+pyttsx3
+Pillow
+pyautogui
+pyperclip
+numpy
