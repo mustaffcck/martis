@@ -72,3 +72,7 @@ Sonradan değiştirmek için Martis'e yeni anahtarı yazman yeterli.
 - Windows 10 / 11
 - İnternet bağlantısı (ses tanıma, konuşma sesi ve Gemini için)
 - Mikrofon (yoksa yazarak da kullanılabilir)
+
+## Lisans
+
+[MIT](LICENSE)
